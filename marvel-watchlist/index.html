@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Marvel watchlist</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:#fff;color:#191919;max-width:520px;margin:0 auto}
+button,input,select{font:inherit;color:inherit}
+button{background:none;cursor:pointer}
+header{position:sticky;top:0;background:#fff;padding:14px 14px 10px;z-index:2;border-bottom:1px solid #ddd}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h1{font-size:19px}
+.sub{font-size:13px;color:#555}
+.bar{height:6px;background:#eee;border-radius:3px;margin:6px 0 10px}
+.bar i{display:block;height:6px;background:#A32D2D;border-radius:3px;width:0}
+.key{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.key span{font-size:11px;text-align:center;padding:3px 0;border-radius:4px}
+.p1{--bg:#FCEBEB;--fg:#791F1F}.p2{--bg:#FAECE7;--fg:#712B13}.p3{--bg:#FAEEDA;--fg:#633806}
+.p4{--bg:#E1F5EE;--fg:#085041}.p5{--bg:#E6F1FB;--fg:#0C447C}.p6{--bg:#EEEDFE;--fg:#3C3489}
+.p1,.p2,.p3,.p4,.p5,.p6{background:var(--bg);color:var(--fg)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.num{width:18px;font-size:11px;flex:none}
+.tick{width:44px;height:44px;margin:0 -10px;border:0;flex:none;display:grid;place-items:center}
+.tick b{width:24px;height:24px;border:2px solid var(--fg);border-radius:50%;display:grid;place-items:center;font-size:14px;color:var(--bg)}
+.done .tick b{background:var(--fg)}
+.mid{flex:1;min-width:0}
+.title{font-size:15px;line-height:1.3}
+.done .title{text-decoration:line-through}
+.meta{font-size:11px;margin:2px 0 6px}
+.watch{border:1px solid var(--fg);border-radius:8px;font-size:12px;padding:5px 10px;color:var(--fg)}
+.pic{width:52px;height:76px;flex:none;border:1px solid var(--fg);border-radius:6px;overflow:hidden;display:grid;place-items:center;color:var(--fg);font-size:20px;padding:0}
+.pic img{width:100%;height:100%;object-fit:cover}
+.soon{padding:14px;color:#666;font-size:13px;line-height:1.8;background:#f2f2f2}
+footer{padding:16px 14px 40px;font-size:13px;color:#555;display:grid;gap:8px}
+footer input,dialog input,dialog select{border:1px solid #bbb;border-radius:8px;padding:8px;width:100%;background:#fff}
+.btn{border:1px solid #999;border-radius:8px;padding:8px 12px}
+dialog{margin:auto auto 0;width:100%;max-width:520px;border:0;border-radius:16px 16px 0 0;padding:18px;color:#191919}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog form{display:grid;gap:12px}
+dialog label{font-size:13px;display:grid;gap:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#191919;color:#fff;font-size:13px;padding:10px 14px;border-radius:8px;width:max-content;max-width:90vw;z-index:5}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Marvel watchlist</h1><span class="sub" id="countdown"></span></div>
+  <div class="sub" id="count"></div>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="key" id="key"></div>
+</header>
+<main id="list"></main>
+<div class="soon">Avengers: Doomsday · in cinemas 17 December 2026<br>Avengers: Secret Wars · December 2027</div>
+<footer>
+  <b>Posters</b>
+  <span>Paste a free key from <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com</a> to fill in posters. Or tap any picture box to use your own photo.</span>
+  <input id="apikey" placeholder="OMDb API key" autocomplete="off">
+  <button class="btn" id="fetch">Load posters</button>
+  <span>Poster data from OMDb.</span>
+</footer>
+
+<dialog id="sheet">
+  <form method="dialog">
+    <b id="s-title"></b>
+    <div class="acts">
+      <label class="btn">Choose photo<input type="file" id="s-file" accept="image/*" hidden></label>
+      <button type="button" class="btn" id="s-clear">Remove photo</button>
+    </div>
+    <label>Streams on<select id="s-svc"><option>JioHotstar</option><option>Netflix</option></select></label>
+    <label>Film link (optional): share it from the streaming app and paste here<input id="s-link" placeholder="https://"></label>
+    <button class="btn">Done</button>
+  </form>
+</dialog>
+<div id="toast" hidden></div>
+
+<script>
+// [title, phase, release year, set in]  — array order is story order
+const FILMS = [
+["Captain America: The First Avenger",1,2011,"1942"],
+["The Fantastic Four: First Steps",6,2025,"1964, alt universe"],
+["Captain Marvel",3,2019,"1995"],
+["Iron Man",1,2008,"2010"],
+["Iron Man 2",1,2010,"2011"],
+["The Incredible Hulk",1,2008,"2011"],
+["Thor",1,2011,"2011"],
+["The Avengers",1,2012,"2012"],
+["Thor: The Dark World",2,2013],
+["Iron Man 3",2,2013,"2012"],
+["Captain America: The Winter Soldier",2,2014,"2014"],
+["Guardians of the Galaxy",2,2014,"2014"],
+["Guardians of the Galaxy Vol. 2",3,2017,"2014"],
+["Avengers: Age of Ultron",2,2015,"2015"],
+["Ant-Man",2,2015,"2015"],
+["Captain America: Civil War",3,2016,"2016"],
+["Black Widow",4,2021,"2016"],
+["Spider-Man: Homecoming",3,2017],
+["Black Panther",3,2018],
+["Doctor Strange",3,2016],
+["Thor: Ragnarok",3,2017,"2017"],
+["Ant-Man and the Wasp",3,2018],
+["Avengers: Infinity War",3,2018,"2018"],
+["Avengers: Endgame",3,2019,"2023"],
+["Spider-Man: Far From Home",3,2019,"2024"],
+["Shang-Chi and the Legend of the Ten Rings",4,2021,"2024"],
+["Eternals",4,2021,"2024"],
+["Spider-Man: No Way Home",4,2021,"2024"],
+["Doctor Strange in the Multiverse of Madness",4,2022,"2024"],
+["Thor: Love and Thunder",4,2022,"2025"],
+["Black Panther: Wakanda Forever",4,2022,"2025"],
+["Ant-Man and the Wasp: Quantumania",5,2023,"2025"],
+["Guardians of the Galaxy Vol. 3",5,2023,"2026"],
+["The Marvels",5,2023,"2026"],
+["Deadpool & Wolverine",5,2024,"2026"],
+["Captain America: Brave New World",5,2025,"2027"],
+["Thunderbolts*",5,2025,"2027"],
+["Spider-Man: Brand New Day",6,2026,"2028"]
+];
+const NETFLIX = ["Spider-Man: No Way Home","Spider-Man: Brand New Day"];
+const KEY = "marvel-watchlist-v1";
+const $ = id => document.getElementById(id);
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+state.films ||= {};
+const rec = t => state.films[t] ||= {};
+const svc = t => rec(t).svc || (NETFLIX.includes(t) ? "Netflix" : "JioHotstar");
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast("Couldn't save. Storage is full or blocked."); } }
+let timer;
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.hidden=false; clearTimeout(timer); timer=setTimeout(()=>t.hidden=true,3500); }
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e; }
+
+function render(){
+  $("list").replaceChildren(...FILMS.map(([t,p,y,set],i)=>{
+    const r = rec(t), row = el("div",`row p${p}${r.done?" done":""}`);
+    const tick = el("button","tick"); tick.append(el("b",null,r.done?"✓":""));
+    tick.setAttribute("aria-label",`Watched: ${t}`); tick.setAttribute("aria-pressed",!!r.done);
+    tick.onclick = ()=>{ r.done=!r.done; save(); render(); };
+    const mid = el("div","mid");
+    const watch = el("button","watch",`▶ ${svc(t)}`); watch.onclick = ()=>play(t);
+    mid.append(el("div","title",t), el("div","meta",`Phase ${p} · ${set?"set in "+set:"released "+y}`), watch);
+    const pic = el("button","pic"); pic.setAttribute("aria-label",`Photo and link for ${t}`);
+    const src = r.photo || r.poster;
+    if(src){ const img=el("img"); img.alt=""; img.loading="lazy"; img.src=src; img.onerror=()=>pic.replaceChildren("＋"); pic.append(img); }
+    else pic.textContent="＋";
+    pic.onclick = ()=>openSheet(t);
+    row.append(el("span","num",i+1), tick, mid, pic);
+    return row;
+  }));
+  const n = FILMS.filter(f=>rec(f[0]).done).length;
+  $("count").textContent = `${n} of ${FILMS.length} watched · story order`;
+  $("fill").style.width = (100*n/FILMS.length)+"%";
+}
+
+function play(t){
+  const r = rec(t);
+  if(r.link) return window.open(r.link,"_blank","noopener");
+  if(svc(t)==="Netflix") return window.open("https://www.netflix.com/search?q="+encodeURIComponent(t),"_blank","noopener");
+  navigator.clipboard?.writeText(t).then(()=>toast(`Copied "${t}". Paste it into JioHotstar search.`),()=>toast(`Search JioHotstar for "${t}"`));
+  window.open("https://www.hotstar.com/in","_blank","noopener");
+}
+
+let current;
+function openSheet(t){
+  current=t; $("s-title").textContent=t; $("s-svc").value=svc(t); $("s-link").value=rec(t).link||""; $("sheet").showModal();
+}
+$("sheet").onclose = ()=>{
+  const r=rec(current), raw=$("s-link").value.trim(), url=raw.match(/https:\/\/\S+/);
+  r.svc=$("s-svc").value; r.link=url?url[0]:""; save(); render();
+  if(raw && !url) toast("That link wasn't saved. It needs to start with https://");
+};
+$("s-clear").onclick = ()=>{ delete rec(current).photo; delete rec(current).poster; save(); render(); toast("Photo removed"); };
+$("s-file").onchange = async e=>{
+  const file=e.target.files[0]; e.target.value=""; if(!file) return;
+  try{
+    const bmp=await createImageBitmap(file), c=document.createElement("canvas"); c.width=156; c.height=228;
+    const s=Math.max(c.width/bmp.width,c.height/bmp.height), w=bmp.width*s, h=bmp.height*s;
+    c.getContext("2d").drawImage(bmp,(c.width-w)/2,(c.height-h)/2,w,h);
+    rec(current).photo=c.toDataURL("image/jpeg",.8); save(); render(); toast("Photo added");
+  }catch(err){ toast("Couldn't read that image. Try a JPG or PNG."); }
+};
+
+$("apikey").value = state.apikey || "";
+$("fetch").onclick = async ()=>{
+  const key=$("apikey").value.trim(); if(!key) return toast("Paste your OMDb key first");
+  state.apikey=key; save();
+  const ask = async q => (await fetch(`https://www.omdbapi.com/?apikey=${encodeURIComponent(key)}&${q}`)).json();
+  const btn=$("fetch"); let found=0, missed=0;
+  for(const [i,[t,,y]] of FILMS.entries()){
+    btn.textContent=`Loading ${i+1} of ${FILMS.length}`;
+    if(rec(t).poster){ found++; continue; }
+    const name=t.replace("*","");
+    try{
+      let d=await ask(`t=${encodeURIComponent(name)}&y=${y}&type=movie`);
+      if(/api key|limit/i.test(d.Error||"")){ toast(d.Error); break; }
+      if(!d.Poster || d.Poster==="N/A"){
+        const s=await ask(`s=${encodeURIComponent(name.replace("Fantastic Four","Fantastic 4"))}&type=movie`);
+        d=(s.Search||[]).find(m=>m.Poster!=="N/A" && Math.abs(parseInt(m.Year)-y)<=1) || {};
+      }
+      if(d.Poster && d.Poster.startsWith("https://")){ rec(t).poster=d.Poster; found++; save(); render(); } else missed++;
+    }catch(e){ toast("Couldn't reach OMDb. Check your connection and try again."); break; }
+  }
+  btn.textContent="Load posters";
+  if(found+missed===FILMS.length) toast(`${found} posters loaded${missed?`, ${missed} not found. Add those yourself.`:""}`);
+};
+
+["1","2","3","4","5","6"].forEach(p=>$("key").append(el("span","p"+p,"P"+p)));
+const days = Math.round((new Date(2026,11,17) - new Date().setHours(0,0,0,0))/864e5);
+$("countdown").textContent = days>1?`Doomsday in ${days} days`:days===1?"Doomsday tomorrow":days===0?"Doomsday is out today":"Doomsday is out";
+render();
+navigator.storage?.persist?.();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
