@@ -18,11 +18,11 @@ h1{font-size:19px}
 .sub{font-size:13px;color:#555}
 .bar{height:6px;background:#eee;border-radius:3px;margin:6px 0 10px}
 .bar i{display:block;height:6px;background:#A32D2D;border-radius:3px;width:0}
-.key{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.key{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .key span{font-size:11px;text-align:center;padding:3px 0;border-radius:4px}
-.p1{--bg:#FCEBEB;--fg:#791F1F}.p2{--bg:#FAECE7;--fg:#712B13}.p3{--bg:#FAEEDA;--fg:#633806}
+.p0{--bg:#EFEFEF;--fg:#3a3a3a}.p1{--bg:#FCEBEB;--fg:#791F1F}.p2{--bg:#FAECE7;--fg:#712B13}.p3{--bg:#FAEEDA;--fg:#633806}
 .p4{--bg:#E1F5EE;--fg:#085041}.p5{--bg:#E6F1FB;--fg:#0C447C}.p6{--bg:#EEEDFE;--fg:#3C3489}
-.p1,.p2,.p3,.p4,.p5,.p6{background:var(--bg);color:var(--fg)}
+.p0,.p1,.p2,.p3,.p4,.p5,.p6{background:var(--bg);color:var(--fg)}
 .row{display:flex;align-items:center;gap:10px;padding:10px 12px}
 .num{width:18px;font-size:11px;flex:none}
 .tick{width:44px;height:44px;margin:0 -10px;border:0;flex:none;display:grid;place-items:center}
@@ -62,6 +62,9 @@ dialog label{font-size:13px;display:grid;gap:4px}
   <input id="apikey" placeholder="OMDb API key" autocomplete="off">
   <button class="btn" id="fetch">Load posters</button>
   <span>Poster data from OMDb.</span>
+  <b>Backup</b>
+  <span>Your ticks are saved in this browser, at this address. Save a backup before changing phone, browser or address.</span>
+  <div class="acts"><button class="btn" id="backup">Save a backup</button><label class="btn">Restore<input type="file" id="restore" accept=".json,application/json" hidden></label></div>
 </footer>
 
 <dialog id="sheet">
@@ -79,46 +82,107 @@ dialog label{font-size:13px;display:grid;gap:4px}
 <div id="toast" hidden></div>
 
 <script>
-// [title, phase, release year, set in]  — array order is story order
+// [title, phase (0 = outside the phases), release year, set in, type] in story order.
+// Ticks are saved under the title, so don't rename entries.
 const FILMS = [
-["Captain America: The First Avenger",1,2011,"1942"],
-["The Fantastic Four: First Steps",6,2025,"1964, alt universe"],
-["Captain Marvel",3,2019,"1995"],
-["Iron Man",1,2008,"2010"],
-["Iron Man 2",1,2010,"2011"],
-["The Incredible Hulk",1,2008,"2011"],
-["Thor",1,2011,"2011"],
-["The Avengers",1,2012,"2012"],
-["Thor: The Dark World",2,2013],
-["Iron Man 3",2,2013,"2012"],
-["Captain America: The Winter Soldier",2,2014,"2014"],
-["Guardians of the Galaxy",2,2014,"2014"],
-["Guardians of the Galaxy Vol. 2",3,2017,"2014"],
-["Avengers: Age of Ultron",2,2015,"2015"],
-["Ant-Man",2,2015,"2015"],
-["Captain America: Civil War",3,2016,"2016"],
-["Black Widow",4,2021,"2016"],
-["Spider-Man: Homecoming",3,2017],
-["Black Panther",3,2018],
-["Doctor Strange",3,2016],
-["Thor: Ragnarok",3,2017,"2017"],
-["Ant-Man and the Wasp",3,2018],
-["Avengers: Infinity War",3,2018,"2018"],
-["Avengers: Endgame",3,2019,"2023"],
-["Spider-Man: Far From Home",3,2019,"2024"],
-["Shang-Chi and the Legend of the Ten Rings",4,2021,"2024"],
-["Eternals",4,2021,"2024"],
-["Spider-Man: No Way Home",4,2021,"2024"],
-["Doctor Strange in the Multiverse of Madness",4,2022,"2024"],
-["Thor: Love and Thunder",4,2022,"2025"],
-["Black Panther: Wakanda Forever",4,2022,"2025"],
-["Ant-Man and the Wasp: Quantumania",5,2023,"2025"],
-["Guardians of the Galaxy Vol. 3",5,2023,"2026"],
-["The Marvels",5,2023,"2026"],
-["Deadpool & Wolverine",5,2024,"2026"],
-["Captain America: Brave New World",5,2025,"2027"],
-["Thunderbolts*",5,2025,"2027"],
-["Spider-Man: Brand New Day",6,2026,"2028"]
+["Eyes of Wakanda", 6, 2025, "1260 BC onwards", "Series"],
+["Captain America: The First Avenger", 1, 2011, "1942", ""],
+["Agent Carter (season 1)", 0, 2015, "1946", "Series"],
+["Agent Carter (short)", 2, 2013, "1946", "Short"],
+["Agent Carter (season 2)", 0, 2016, "1947", "Series"],
+["The Fantastic Four: First Steps", 6, 2025, "1964, alt universe", ""],
+["Captain Marvel", 3, 2019, "1995", ""],
+["Iron Man", 1, 2008, "2010", ""],
+["Iron Man 2", 1, 2010, "2011", ""],
+["The Incredible Hulk", 1, 2008, "2011", ""],
+["A Funny Thing Happened on the Way to Thor's Hammer", 1, 2011, "2011", "Short"],
+["Thor", 1, 2011, "2011", ""],
+["The Consultant", 1, 2011, "2011", "Short"],
+["The Avengers", 1, 2012, "2012", ""],
+["Item 47", 1, 2012, "2012", "Short"],
+["Thor: The Dark World", 2, 2013, "", ""],
+["Iron Man 3", 2, 2013, "2012", ""],
+["All Hail the King", 2, 2014, "2014", "Short"],
+["Captain America: The Winter Soldier", 2, 2014, "2014", ""],
+["Agents of S.H.I.E.L.D. (season 1)", 0, 2013, "", "Series"],
+["Guardians of the Galaxy", 2, 2014, "2014", ""],
+["I Am Groot", 4, 2022, "2014", "Series"],
+["Guardians of the Galaxy Vol. 2", 3, 2017, "2014", ""],
+["Daredevil (season 1)", 0, 2015, "2015", "Series"],
+["Jessica Jones (season 1)", 0, 2015, "2015", "Series"],
+["Agents of S.H.I.E.L.D. (season 2)", 0, 2014, "", "Series"],
+["Avengers: Age of Ultron", 2, 2015, "2015", ""],
+["Ant-Man", 2, 2015, "2015", ""],
+["Daredevil (season 2)", 0, 2016, "", "Series"],
+["Luke Cage (season 1)", 0, 2016, "", "Series"],
+["Iron Fist (season 1)", 0, 2017, "", "Series"],
+["The Defenders", 0, 2017, "", "Series"],
+["Agents of S.H.I.E.L.D. (season 3)", 0, 2015, "", "Series"],
+["Captain America: Civil War", 3, 2016, "2016", ""],
+["Your Friendly Neighborhood Spider-Man (season 1)", 5, 2025, "", "Series"],
+["Black Widow", 4, 2021, "2016", ""],
+["Spider-Man: Homecoming", 3, 2017, "", ""],
+["Black Panther", 3, 2018, "", ""],
+["The Punisher (season 1)", 0, 2017, "", "Series"],
+["Doctor Strange", 3, 2016, "", ""],
+["Agents of S.H.I.E.L.D.: Slingshot", 0, 2016, "", "Short"],
+["Agents of S.H.I.E.L.D. (season 4)", 0, 2016, "", "Series"],
+["Inhumans", 0, 2017, "", "Series"],
+["Runaways (season 1)", 0, 2017, "", "Series"],
+["Cloak & Dagger (season 1)", 0, 2018, "", "Series"],
+["Jessica Jones (season 2)", 0, 2018, "", "Series"],
+["Luke Cage (season 2)", 0, 2018, "", "Series"],
+["Iron Fist (season 2)", 0, 2018, "", "Series"],
+["Daredevil (season 3)", 0, 2018, "", "Series"],
+["Runaways (season 2)", 0, 2018, "", "Series"],
+["Thor: Ragnarok", 3, 2017, "2017", ""],
+["The Punisher (season 2)", 0, 2019, "", "Series"],
+["Jessica Jones (season 3)", 0, 2019, "", "Series"],
+["Cloak & Dagger (season 2)", 0, 2019, "", "Series"],
+["Runaways (season 3)", 0, 2019, "", "Series"],
+["Ant-Man and the Wasp", 3, 2018, "", ""],
+["Agents of S.H.I.E.L.D. (season 5)", 0, 2017, "", "Series"],
+["Avengers: Infinity War", 3, 2018, "2018", ""],
+["Avengers: Endgame", 3, 2019, "2023", ""],
+["Agents of S.H.I.E.L.D. (season 6)", 0, 2019, "", "Series"],
+["Agents of S.H.I.E.L.D. (season 7)", 0, 2020, "", "Series"],
+["Loki (season 1)", 4, 2021, "", "Series"],
+["What If...? (season 1)", 4, 2021, "alternate timelines", "Series"],
+["WandaVision", 4, 2021, "", "Series"],
+["The Falcon and the Winter Soldier", 4, 2021, "", "Series"],
+["Spider-Man: Far From Home", 3, 2019, "2024", ""],
+["Shang-Chi and the Legend of the Ten Rings", 4, 2021, "2024", ""],
+["Eternals", 4, 2021, "2024", ""],
+["Spider-Man: No Way Home", 4, 2021, "2024", ""],
+["Doctor Strange in the Multiverse of Madness", 4, 2022, "2024", ""],
+["Hawkeye", 4, 2021, "", "Series"],
+["Moon Knight", 4, 2022, "", "Series"],
+["Black Panther: Wakanda Forever", 4, 2022, "2025", ""],
+["Echo", 5, 2024, "", "Series"],
+["She-Hulk: Attorney at Law", 4, 2022, "", "Series"],
+["Ms. Marvel", 4, 2022, "", "Series"],
+["Thor: Love and Thunder", 4, 2022, "2025", ""],
+["Ironheart", 5, 2025, "", "Series"],
+["Werewolf by Night", 4, 2022, "", "Special"],
+["The Guardians of the Galaxy Holiday Special", 4, 2022, "", "Special"],
+["Ant-Man and the Wasp: Quantumania", 5, 2023, "2025", ""],
+["Guardians of the Galaxy Vol. 3", 5, 2023, "2026", ""],
+["Secret Invasion", 5, 2023, "", "Series"],
+["The Marvels", 5, 2023, "2026", ""],
+["Deadpool & Wolverine", 5, 2024, "2026", ""],
+["Loki (season 2)", 5, 2023, "", "Series"],
+["What If...? (season 2)", 5, 2023, "alternate timelines", "Series"],
+["Agatha All Along", 5, 2024, "", "Series"],
+["What If...? (season 3)", 5, 2024, "alternate timelines", "Series"],
+["Marvel Zombies", 6, 2025, "alternate timeline", "Series"],
+["Daredevil: Born Again (season 1)", 5, 2025, "", "Series"],
+["Daredevil: Born Again (season 2)", 6, 2026, "", "Series"],
+["The Punisher: One Last Kill", 6, 2026, "", "Special"],
+["Wonder Man", 6, 2026, "", "Series"],
+["Captain America: Brave New World", 5, 2025, "2027", ""],
+["Thunderbolts*", 5, 2025, "2027", ""],
+["VisionQuest", 6, 2026, "", "Series"],
+["Spider-Man: Brand New Day", 6, 2026, "2028", ""]
 ];
 const NETFLIX = ["Spider-Man: No Way Home","Spider-Man: Brand New Day"];
 const KEY = "marvel-watchlist-v1";
@@ -134,14 +198,14 @@ function toast(msg){ const t=$("toast"); t.textContent=msg; t.hidden=false; clea
 function el(tag, cls, text){ const e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e; }
 
 function render(){
-  $("list").replaceChildren(...FILMS.map(([t,p,y,set],i)=>{
+  $("list").replaceChildren(...FILMS.map(([t,p,y,set,type],i)=>{
     const r = rec(t), row = el("div",`row p${p}${r.done?" done":""}`);
     const tick = el("button","tick"); tick.append(el("b",null,r.done?"✓":""));
     tick.setAttribute("aria-label",`Watched: ${t}`); tick.setAttribute("aria-pressed",!!r.done);
     tick.onclick = ()=>{ r.done=!r.done; save(); render(); };
     const mid = el("div","mid");
     const watch = el("button","watch",`▶ ${svc(t)}`); watch.onclick = ()=>play(t);
-    mid.append(el("div","title",t), el("div","meta",`Phase ${p} · ${set?"set in "+set:"released "+y}`), watch);
+    mid.append(el("div","title",t), el("div","meta",[type, p?`Phase ${p}`:"Outside the phases", set?(/^[0-9]/.test(set)?"set in "+set:set):"released "+y].filter(Boolean).join(" · ")), watch);
     const pic = el("button","pic"); pic.setAttribute("aria-label",`Photo and link for ${t}`);
     const src = r.photo || r.poster;
     if(src){ const img=el("img"); img.alt=""; img.loading="lazy"; img.src=src; img.onerror=()=>pic.replaceChildren("＋"); pic.append(img); }
@@ -189,16 +253,17 @@ $("fetch").onclick = async ()=>{
   state.apikey=key; save();
   const ask = async q => (await fetch(`https://www.omdbapi.com/?apikey=${encodeURIComponent(key)}&${q}`)).json();
   const btn=$("fetch"); let found=0, missed=0;
-  for(const [i,[t,,y]] of FILMS.entries()){
+  for(const [i,[t,,y,,type]] of FILMS.entries()){
     btn.textContent=`Loading ${i+1} of ${FILMS.length}`;
     if(rec(t).poster){ found++; continue; }
-    const name=t.replace("*","");
+    const name=t.replace("*","").replace(/ \((season \d|short)\)/,"");
+    const q = type==="Series" ? "&type=series" : type ? "" : `&y=${y}&type=movie`;
     try{
-      let d=await ask(`t=${encodeURIComponent(name)}&y=${y}&type=movie`);
+      let d=await ask(`t=${encodeURIComponent(name)}${q}`);
       if(/api key|limit/i.test(d.Error||"")){ toast(d.Error); break; }
       if(!d.Poster || d.Poster==="N/A"){
-        const s=await ask(`s=${encodeURIComponent(name.replace("Fantastic Four","Fantastic 4"))}&type=movie`);
-        d=(s.Search||[]).find(m=>m.Poster!=="N/A" && Math.abs(parseInt(m.Year)-y)<=1) || {};
+        const s=await ask(`s=${encodeURIComponent(name.replace("Fantastic Four","Fantastic 4"))}${type==="Series"?"&type=series":""}`);
+        d=(s.Search||[]).find(m=>m.Poster!=="N/A" && (type==="Series" || Math.abs(parseInt(m.Year)-y)<=1)) || {};
       }
       if(d.Poster && d.Poster.startsWith("https://")){ rec(t).poster=d.Poster; found++; save(); render(); } else missed++;
     }catch(e){ toast("Couldn't reach OMDb. Check your connection and try again."); break; }
@@ -207,7 +272,25 @@ $("fetch").onclick = async ()=>{
   if(found+missed===FILMS.length) toast(`${found} posters loaded${missed?`, ${missed} not found. Add those yourself.`:""}`);
 };
 
-["1","2","3","4","5","6"].forEach(p=>$("key").append(el("span","p"+p,"P"+p)));
+$("backup").onclick = ()=>{
+  const a=el("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify({films:state.films})],{type:"application/json"}));
+  a.download="marvel-watchlist-backup.json"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$("restore").onchange = async e=>{
+  const file=e.target.files[0]; e.target.value=""; if(!file) return;
+  try{
+    const films=JSON.parse(await file.text()).films; if(!films) throw 0;
+    for(const [t] of FILMS){
+      const from=films[t]; if(!from) continue; const r=rec(t);
+      if(from.done) r.done=true;
+      if(["JioHotstar","Netflix"].includes(from.svc)) r.svc=from.svc;
+      for(const [k,start] of [["link","https://"],["poster","https://"],["photo","data:image/"]])
+        if(typeof from[k]==="string" && from[k].startsWith(start)) r[k]=from[k];
+    }
+    save(); render(); toast("Backup restored");
+  }catch(err){ toast("That file isn't a watchlist backup"); }
+};
+["1","2","3","4","5","6","0"].forEach(p=>$("key").append(el("span","p"+p,p==="0"?"Other":"P"+p)));
 const days = Math.round((new Date(2026,11,17) - new Date().setHours(0,0,0,0))/864e5);
 $("countdown").textContent = days>1?`Doomsday in ${days} days`:days===1?"Doomsday tomorrow":days===0?"Doomsday is out today":"Doomsday is out";
 render();
